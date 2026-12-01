@@ -104,6 +104,10 @@ jobs:
           if [ "${{ matrix.platform.os_type }}" == 'macos' ]; then
             echo "OSX_ARCHITECTURES=$architecture" >> "${GITHUB_ENV}"
           fi
+          # fixed CPU baseline for the OpenBLAS kernels in released x86_64 Linux binaries
+          if [ "$architecture" == 'x86_64' ] && [ "${{ matrix.platform.os_type }}" != 'macos' ] && [ "${{ matrix.platform.os_type }}" != 'windows' ]; then
+            echo "OPENBLAS_TARGET=HASWELL" >> "${GITHUB_ENV}"
+          fi
           # plain C kernels for OpenBLAS on macOS x86_64
           if [ "${{ matrix.platform.os_type }}" == 'macos' ] && [ "$architecture" == 'x86_64' ]; then
             echo "OPENBLAS_TARGET=GENERIC" >> "${GITHUB_ENV}"
