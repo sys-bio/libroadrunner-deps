@@ -62,7 +62,9 @@ else ()
     set(BUILD_WITHOUT_CBLAS ON CACHE BOOL "OpenBLAS: do not build CBLAS" FORCE)
 endif ()
 # runtime CPU selection is what makes one binary run on any CPU of the architecture
-if (RR_OPENBLAS_DYNAMIC_ARCH AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|aarch64|arm64|ARM64)$")
+# plain MSVC cl cannot build the per-CPU kernels of a dynamic build; clang-cl can
+if (RR_OPENBLAS_DYNAMIC_ARCH AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|aarch64|arm64|ARM64)$"
+        AND NOT (MSVC AND NOT CMAKE_C_COMPILER_ID MATCHES "Clang"))
     set(DYNAMIC_ARCH ON CACHE BOOL "OpenBLAS: select the CPU kernels at run time" FORCE)
 else ()
     set(DYNAMIC_ARCH OFF CACHE BOOL "OpenBLAS: select the CPU kernels at run time" FORCE)
@@ -70,6 +72,13 @@ endif ()
 # pin the kernels to a fixed CPU level so the result does not depend on the build machine
 if (RR_OPENBLAS_TARGET AND NOT DYNAMIC_ARCH)
     set(TARGET "${RR_OPENBLAS_TARGET}")
+elseif (NOT DYNAMIC_ARCH AND MSVC AND NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
+    # portable C kernels: the result does not depend on the CPU of the build machine
+    set(TARGET GENERIC)
+endif ()
+# Apple clang cannot compile the AVX512 kernels of a dynamic build without optimization
+if (DYNAMIC_ARCH AND APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$" AND CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(NO_AVX512 ON CACHE BOOL "OpenBLAS: do not build the AVX512 kernels" FORCE)
 endif ()
 if (RR_OPENBLAS_USE_THREAD)
     set(USE_THREAD 1)

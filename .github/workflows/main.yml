@@ -177,6 +177,53 @@ jobs:
           cd ${RUNNER_WORKSPACE}/build-libroadrunner-deps
           cmake --build . --target install --config ${{ matrix.platform.build_type }}
 
+      - name: Replace OpenBLAS with a clang-cl build with runtime CPU selection (Windows)
+        if: matrix.platform.os_type == 'windows' && matrix.platform.build_type == 'Release'
+        shell: bash
+        run: |
+          # cl cannot build OpenBLAS's per-CPU kernels, so the normal build above uses the GENERIC kernels.
+          # Build OpenBLAS again with clang-cl, using the same options as third_party/CMakeLists.txt,
+          # and replace the files of the normal build with the result.
+          SRC="${RUNNER_WORKSPACE}/install-libroadrunner-deps"
+          OB_BUILD="${RUNNER_WORKSPACE}/build-openblas-clang-cl"
+          OB_INSTALL="${RUNNER_WORKSPACE}/install-openblas-clang-cl"
+          command -v clang-cl
+          cmake -S "${GITHUB_WORKSPACE}/third_party/OpenBLAS" -B "${OB_BUILD}" -G Ninja \
+            -DCMAKE_BUILD_TYPE=${{ matrix.platform.build_type }} \
+            -DCMAKE_C_COMPILER=clang-cl \
+            -DCMAKE_CXX_COMPILER=clang-cl \
+            -DCMAKE_MT=mt \
+            -DDYNAMIC_ARCH=ON \
+            -DNOFORTRAN=ON \
+            -DC_LAPACK=ON \
+            -DBUILD_STATIC_LIBS=ON \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_WITHOUT_LAPACKE=ON \
+            -DBUILD_WITHOUT_CBLAS=ON \
+            -DBUILD_SINGLE=OFF \
+            -DBUILD_DOUBLE=ON \
+            -DBUILD_COMPLEX=OFF \
+            -DBUILD_COMPLEX16=ON \
+            -DBUILD_LAPACK_DEPRECATED=OFF \
+            -DUSE_THREAD=0 \
+            -DUSE_LOCKING=ON \
+            -DCMAKE_INSTALL_PREFIX="${OB_INSTALL}"
+          cmake --build "${OB_BUILD}" --target install
+          # only replace files the normal build also installed
+          missing=0
+          while IFS= read -r f; do
+            if [ ! -e "${SRC}/${f}" ]; then
+              echo "Not in the normal OpenBLAS install: ${f}"
+              missing=1
+            fi
+          done < <(cd "${OB_INSTALL}" && find . -type f)
+          if [ "${missing}" != 0 ]; then
+            exit 1
+          fi
+          ls -l "${SRC}"/lib/*openblas*
+          cp -rf "${OB_INSTALL}"/. "${SRC}"/
+          ls -l "${SRC}"/lib/*openblas*
+
       - name: Show ccache statistics
         if: always()
         shell: bash
