@@ -76,8 +76,8 @@ elseif (NOT DYNAMIC_ARCH AND MSVC AND NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
     # portable C kernels: the result does not depend on the CPU of the build machine
     set(TARGET GENERIC)
 endif ()
-# Apple clang cannot compile the AVX512 kernels of a dynamic build without optimization
-if (DYNAMIC_ARCH AND APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$" AND CMAKE_BUILD_TYPE STREQUAL "Debug")
+# no AVX512 kernels in a dynamic build on macOS x86_64
+if (DYNAMIC_ARCH AND APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
     set(NO_AVX512 ON CACHE BOOL "OpenBLAS: do not build the AVX512 kernels" FORCE)
 endif ()
 if (RR_OPENBLAS_USE_THREAD)

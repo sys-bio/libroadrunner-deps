@@ -192,6 +192,8 @@ jobs:
             -DCMAKE_BUILD_TYPE=${{ matrix.platform.build_type }} \
             -DCMAKE_C_COMPILER=clang-cl \
             -DCMAKE_CXX_COMPILER=clang-cl \
+            -DCMAKE_C_COMPILER_LAUNCHER=${COMPILER_LAUNCHER} \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=${COMPILER_LAUNCHER} \
             -DCMAKE_MT=mt \
             -DDYNAMIC_ARCH=ON \
             -DNOFORTRAN=ON \
