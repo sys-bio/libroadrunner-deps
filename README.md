@@ -22,6 +22,7 @@ $ cmake --build . --target install --config Release
   
 Replace `Release` with another configuration (like Debug) to build in another cmake configuration.
 
+## Linking OpenBLAS on macOS
+OpenBLAS is built as a static library. On macOS its assembly kernels break when the Apple linker folds identical code blocks (the default), which leaves zeros in place of code and crashes in BLAS calls at run time. This is OpenBLAS issue [6089](https://github.com/OpenMathLib/OpenBLAS/issues/6089).
 
-
- 
+The installed `OpenBLAS::OpenBLAS` CMake target carries the linker option `-no_deduplicate`, so programs that link it need no extra step. If you link `lib/libopenblas.a` some other way (a direct path, pkg-config, a Makefile), add `-Wl,-no_deduplicate` to that link line. The classic linker (`-Wl,-ld_classic`) also avoids the problem.

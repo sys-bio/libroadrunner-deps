@@ -62,7 +62,9 @@ else ()
     set(BUILD_WITHOUT_CBLAS ON CACHE BOOL "OpenBLAS: do not build CBLAS" FORCE)
 endif ()
 # runtime CPU selection is what makes one binary run on any CPU of the architecture
-if (RR_OPENBLAS_DYNAMIC_ARCH AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|aarch64|arm64|ARM64)$")
+# plain MSVC cl cannot build the per-CPU kernels of a dynamic build; clang-cl can
+if (RR_OPENBLAS_DYNAMIC_ARCH AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|aarch64|arm64|ARM64)$"
+        AND NOT (MSVC AND NOT CMAKE_C_COMPILER_ID MATCHES "Clang"))
     set(DYNAMIC_ARCH ON CACHE BOOL "OpenBLAS: select the CPU kernels at run time" FORCE)
 else ()
     set(DYNAMIC_ARCH OFF CACHE BOOL "OpenBLAS: select the CPU kernels at run time" FORCE)
@@ -70,6 +72,13 @@ endif ()
 # pin the kernels to a fixed CPU level so the result does not depend on the build machine
 if (RR_OPENBLAS_TARGET AND NOT DYNAMIC_ARCH)
     set(TARGET "${RR_OPENBLAS_TARGET}")
+elseif (NOT DYNAMIC_ARCH AND MSVC AND NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
+    # portable C kernels: the result does not depend on the CPU of the build machine
+    set(TARGET GENERIC)
+endif ()
+# no AVX512 kernels in a dynamic build on macOS x86_64
+if (DYNAMIC_ARCH AND APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
+    set(NO_AVX512 ON CACHE BOOL "OpenBLAS: do not build the AVX512 kernels" FORCE)
 endif ()
 if (RR_OPENBLAS_USE_THREAD)
     set(USE_THREAD 1)
@@ -93,6 +102,13 @@ if (APPLE)
 endif ()
 add_subdirectory(OpenBLAS)
 unset(CMAKE_PROJECT_OpenBLAS_INCLUDE)
+# The Apple linker folds identical code blocks. The OpenBLAS assembly kernels contain identical
+# local-label blocks that are reached only by falling through, so folding leaves zeros behind
+# (OpenBLAS issue 6089). The option is exported with the target, so every program that links
+# OpenBLAS::OpenBLAS gets it.
+if (APPLE AND TARGET openblas_static)
+    target_link_options(openblas_static INTERFACE "LINKER:-no_deduplicate")
+endif ()
 unset(TARGET)
 unset(BUILD_SINGLE)
 unset(BUILD_DOUBLE)
