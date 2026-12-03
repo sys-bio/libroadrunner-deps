@@ -102,6 +102,13 @@ if (APPLE)
 endif ()
 add_subdirectory(OpenBLAS)
 unset(CMAKE_PROJECT_OpenBLAS_INCLUDE)
+# The Apple linker folds identical code blocks. The OpenBLAS assembly kernels contain identical
+# local-label blocks that are reached only by falling through, so folding leaves zeros behind
+# (OpenBLAS issue 6089). The option is exported with the target, so every program that links
+# OpenBLAS::OpenBLAS gets it.
+if (APPLE AND TARGET openblas_static)
+    target_link_options(openblas_static INTERFACE "LINKER:-no_deduplicate")
+endif ()
 unset(TARGET)
 unset(BUILD_SINGLE)
 unset(BUILD_DOUBLE)
