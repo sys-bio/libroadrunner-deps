@@ -1,0 +1,58 @@
+name: Check the SKYLAKEX kernels at -O0 on macOS Intel
+
+# Temporary. Builds the OpenBLAS AVX512 kernels with Apple clang and with the newest Homebrew LLVM,
+# without optimization and with -O1, to see which combinations compile.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/clang-o0-skylakex.yml
+
+jobs:
+  build-kernels:
+    name: ${{ matrix.compiler }} ${{ matrix.flags }}
+    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [apple-clang, homebrew-llvm]
+        flags: ["-g", "-O1 -g"]
+    steps:
+      - name: Install the tools
+        shell: bash
+        run: |
+          command -v ninja || brew install ninja
+          if [ "${{ matrix.compiler }}" == 'homebrew-llvm' ]; then
+            brew install llvm
+          fi
+
+      - name: Get OpenBLAS
+        shell: bash
+        run: git clone --depth 1 --branch v0.3.34 https://github.com/OpenMathLib/OpenBLAS.git
+
+      - name: Show the compiler
+        shell: bash
+        run: |
+          if [ "${{ matrix.compiler }}" == 'homebrew-llvm' ]; then
+            CC="$(brew --prefix llvm)/bin/clang"
+          else
+            CC=/usr/bin/cc
+          fi
+          echo "CC=${CC}" >> "$GITHUB_ENV"
+          "${CC}" --version
+
+      - name: Configure
+        shell: bash
+        run: |
+          cmake -S OpenBLAS -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_C_COMPILER="${CC}" \
+            -DCMAKE_C_FLAGS_DEBUG="${{ matrix.flags }}" \
+            -DDYNAMIC_ARCH=ON \
+            -DNOFORTRAN=ON \
+            -DC_LAPACK=ON \
+            -DBUILD_SHARED_LIBS=OFF
+
+      - name: Build the SKYLAKEX, COOPERLAKE and SAPPHIRERAPIDS kernels
+        shell: bash
+        run: cmake --build build --target kernel_SKYLAKEX kernel_COOPERLAKE kernel_SAPPHIRERAPIDS -- -k 0
