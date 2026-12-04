@@ -76,9 +76,19 @@ elseif (NOT DYNAMIC_ARCH AND MSVC AND NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
     # portable C kernels: the result does not depend on the CPU of the build machine
     set(TARGET GENERIC)
 endif ()
-# no AVX512 kernels in a dynamic build on macOS x86_64
-if (DYNAMIC_ARCH AND APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
-    set(NO_AVX512 ON CACHE BOOL "OpenBLAS: do not build the AVX512 kernels" FORCE)
+# Kernels of a dynamic x86_64 build. OpenBLAS compiles the Zen kernels with AVX512 when the build
+# machine has it, and those kernels crash on Zen 1 to 3 CPUs (OpenBLAS issue 6069), so ZEN is left
+# out and those CPUs run the HASWELL kernels. The AVX512 kernels stay so that Zen 4 and 5 use them
+# and not the HASWELL kernels (OpenBLAS issue 6013). PRESCOTT is always added as the baseline.
+# The clang-cl build in .github/workflows/main.yml uses the same list as the non-Apple one here.
+if (DYNAMIC_ARCH AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
+    if (APPLE)
+        # the AVX512 kernels do not compile in a Debug build with the Apple compiler
+        set(NO_AVX512 ON CACHE BOOL "OpenBLAS: do not build the AVX512 kernels" FORCE)
+        set(DYNAMIC_LIST NEHALEM SANDYBRIDGE HASWELL)
+    else ()
+        set(DYNAMIC_LIST NEHALEM SANDYBRIDGE HASWELL SKYLAKEX COOPERLAKE SAPPHIRERAPIDS)
+    endif ()
 endif ()
 if (RR_OPENBLAS_USE_THREAD)
     set(USE_THREAD 1)
@@ -110,6 +120,7 @@ if (APPLE AND TARGET openblas_static)
     target_link_options(openblas_static INTERFACE "LINKER:-no_deduplicate")
 endif ()
 unset(TARGET)
+unset(DYNAMIC_LIST)
 unset(BUILD_SINGLE)
 unset(BUILD_DOUBLE)
 unset(BUILD_COMPLEX)
