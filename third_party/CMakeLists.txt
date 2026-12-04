@@ -81,6 +81,11 @@ elseif (RR_OPENBLAS_TARGET)
 elseif (MSVC AND NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
     set(TARGET GENERIC)
 endif ()
+# The AVX512 kernels do not compile in a Debug build with the Apple compiler: their inline assembly
+# needs more registers than are available without optimization. Debug builds leave them out.
+if (DYNAMIC_ARCH AND APPLE AND CMAKE_BUILD_TYPE STREQUAL "Debug" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
+    set(NO_AVX512 ON CACHE BOOL "OpenBLAS: do not build the AVX512 kernels" FORCE)
+endif ()
 if (RR_OPENBLAS_USE_THREAD)
     set(USE_THREAD 1)
 else ()
