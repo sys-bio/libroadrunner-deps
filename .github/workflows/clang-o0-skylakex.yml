@@ -23,7 +23,9 @@ jobs:
         run: |
           command -v ninja || brew install ninja
           if [ "${{ matrix.compiler }}" == 'homebrew-llvm' ]; then
-            brew install llvm
+            brew update
+            brew install llvm@23
+            brew list --versions llvm llvm@23 || true
           fi
 
       - name: Get OpenBLAS
@@ -34,7 +36,7 @@ jobs:
         shell: bash
         run: |
           if [ "${{ matrix.compiler }}" == 'homebrew-llvm' ]; then
-            CC="$(brew --prefix llvm)/bin/clang"
+            CC="$(brew --prefix llvm@23)/bin/clang"
           else
             CC=/usr/bin/cc
           fi
